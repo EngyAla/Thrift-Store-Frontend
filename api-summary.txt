@@ -1,0 +1,191 @@
+### 00 - Foundation
+  GET /api/v1/health
+  auth=noauth headers=[]
+  body=
+  desc=Public liveness probe. Returns 503 SERVICE_UNAVAILABLE when the database cannot be reached.
+
+### 01 - Authentication
+  POST /api/v1/auth/register
+  auth=noauth headers=[Content-Type: application/json]
+  body={   "fullName": "Engy Alaa 1",   "email": "engdepi5542@gmail.com",   "password": "eNNgy1234##",   "confirmPassword": "eNNgy1234##" }
+  desc=Creates an account and opens a session in one step.  Success: 201 with { user, accessToken, refreshToken, expiresIn }. Failure: 400 VALIDATION_FAILED (weak password, mismatch, unknown field such as `role`), 409 EMAIL_ALREADY_REGISTERED. The email is trimmed and lower-cased before storage.
+      RESP[201]: { "data": { "user": { "id": "7813a1a6-bec6-4510-a8ed-968b177914eb", "fullName": "Engy Alaa 1", "email": "engy554282@gmail.com", "city": null, "country": null, "profileImageUrl": null, "createdAt": "2026-12-07T03:05:09.144Z" } } }
+
+### 01 - Authentication
+  POST /api/v1/auth/login
+  auth=noauth headers=[Content-Type: application/json]
+  body={   "email": "engdepi5542@gmail.com",   "password": "eNNgy1234##",   "rememberMe": true }
+  desc=Exchanges credentials for a new session. `rememberMe` extends the refresh lifetime to the remember-me window (default 30 days instead of 7).  Success: 200 with { user, accessToken, refreshToken, expiresIn }. Failure: 401 INVALID_CREDENTIALS - the same body for an unknown email and a wrong password, so the endpoint cannot be used to discover accounts. 400 VALIDATION_FAILED. 429 RATE_LIMITED after too many attempts.
+      RESP[200]: { "data": { "user": { "id": "7813a1a6-bec6-4510-a8ed-968b177914eb", "fullName": "Engy Alaa 1", "email": "engy554282@gmail.com", "city": null, "country": null, "profileImageUrl": null, "createdAt": "2026-12-07T03:05:09.144Z" }, "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3ODEzYTFhNi1iZWM2LTQ1MTAtYThlZC05NjhiMTc3OTE0ZWIiLCJlbWFpbCI6ImVuZ3k1NTQyODJAZ21haWwuY29tIiwiaWF0IjoxNzk2NjEyNzQ4LCJleHAiOjE3OTY2MTM2NDgsImlzcyI6InJldmFsdWF0ZS1hcGkifQ.eYzBMX2I1kIZqAp0MXzqg7HPFYYIZh3qQSdPpPknltw", "refreshToken": "ZarqUg5TEaCeg6s6yxr5Rc9nGqapOpowMlSfp9zsp66F7uHvQDQRBchT0AVxYGnB", "expiresIn": 900 } }
+
+### 01 - Authentication
+  POST /api/v1/auth/refresh
+  auth=noauth headers=[Content-Type: application/json]
+  body={   "refreshToken": "Rmt3T2e5l0Xf00rUq3wJOjjYdp4Nqwp8HA5G6NesxVLncAvn997V2lc34dxZ19D0" }
+  desc=Rotates the refresh token and returns a fresh pair.  Success: 200 with { accessToken, refreshToken, expiresIn }. Failure: 401 INVALID_REFRESH_TOKEN for unknown, expired or already-used tokens. Reusing a rotated token revokes every session of that account.
+      RESP[200]: { "data": { "user": { "id": "7813a1a6-bec6-4510-a8ed-968b177914eb", "fullName": "Engy Alaa 1", "email": "engy554282@gmail.com", "city": null, "country": null, "profileImageUrl": null, "createdAt": "2026-12-07T03:05:09.144Z" }, "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3ODEzYTFhNi1iZWM2LTQ1MTAtYThlZC05NjhiMTc3OTE0ZWIiLCJlbWFpbCI6ImVuZ3k1NTQyODJAZ21haWwuY29tIiwiaWF0IjoxNzk2NjEyNzgwLCJleHAiOjE3OTY2MTM2ODAsImlzcyI6InJldmFsdWF0ZS1hcGkifQ.yYUzuh0EUxXsuOT5kmYOr32mFA_rwDKuXcwt5LxYZ8c", "refreshToken": "ZarqUg5TEaCeg6s6yxr5Rc9nGqapOpowMlSfp9zsp66F7uHvQDQRBchT0AVxYGnB", "expiresIn": 900 } }
+
+### 01 - Authentication
+  POST /api/v1/auth/logout
+  auth=noauth headers=[Content-Type: application/json]
+  body={   "refreshToken": "LM-DR0NqZIdnQLXxjtCuUn9WYb4sbBpHKLDNg79lbVMjnJs8Fr2tApj-t6J5tg6U" }
+  desc=Revokes the presented refresh session so the token can never be exchanged again. Access tokens are short-lived and are not blacklisted.  The refresh token identifies the session, therefore this route is public: a client with an expired access token can still log out.  Success: 204 (also when the token was already revoked). Failure: 400 VALIDATION_FAILED.
+
+### 01 - Authentication
+  POST /api/v1/auth/forgot-password
+  auth=noauth headers=[Content-Type: application/json]
+  body={   "email": "engy55428@gmail.com" }
+  desc=Sends a single-use reset link when the address belongs to an account.  Success: 202 with the same generic message for known and unknown addresses (no account enumeration). Requesting again invalidates the previous unused token.  In development without SMTP_HOST the mail is logged (masked address, no link), so the token is only obtainable by configuring SMTP. 503 MAIL_DELIVERY_NOT_CONFIGURED is returned in production when SMTP is missing.
+
+### 01 - Authentication
+  POST /api/v1/auth/reset-password
+  auth=noauth headers=[Content-Type: application/json]
+  body={   "token": "{{resetToken}}",   "password": "{{newPassword}}",   "confirmPassword": "{{newPassword}}" }
+  desc=Completes the password reset.  Fill resetToken with the value from the email link (query parameter `token`) before sending.  Success: 204. The token becomes unusable and all refresh sessions are revoked. Failure: 400 RESET_TOKEN_INVALID for unknown, expired or already-used tokens; 400 VALIDATION_FAILED for a weak password or mismatch (a rejected password never consumes the token).
+
+### 02 - Profile
+  GET /api/v1/users/me
+  auth=bearer headers=[]
+  body=
+  desc=Returns the caller profile: id, fullName, email, city, country, profileImageUrl, role, roleLabel, createdAt, updatedAt.  Failure: 401 UNAUTHENTICATED when the token is missing, malformed, expired or signed with another secret.
+      RESP[200]: { "data": { "id": "7813a1a6-bec6-4510-a8ed-968b177914eb", "fullName": "Engy Alaa 1", "email": "engy554282@gmail.com", "city": null, "country": null, "profileImageUrl": null, "createdAt": "2026-12-07T03:05:09.144Z", "roleLabel": "Buyer & seller" } }
+
+### 02 - Profile
+  PATCH /api/v1/users/me
+  auth=bearer headers=[Content-Type: application/json]
+  body={   "fullName": "Engy Alaa 1 - Updatedddd 2",   "email": "engy554282@gmail.com",   "city": "Cairo" }
+  desc=Partially updates the profile. Only fullName, email and city are accepted; `null` clears the optional city (country is not editable).  Success: 200 with the updated profile. Failure: 400 VALIDATION_FAILED for an empty body, an unknown field (role, id, status, passwordHash, country) or an invalid value; 409 EMAIL_ALREADY_REGISTERED; 401 UNAUTHENTICATED.
+      RESP[200]: { "data": { "id": "7813a1a6-bec6-4510-a8ed-968b177914eb", "fullName": "Engy Alaa 1 - Updatedddd 2", "email": "engy554282@gmail.com", "city": "Cairo", "country": null, "profileImageUrl": null, "createdAt": "2026-12-07T03:05:09.144Z", "roleLabel": "Buyer & seller" } }
+
+### 02 - Profile
+  POST /api/v1/users/me/avatar
+  auth=bearer headers=[]
+  body=[{"key":"file","type":"file","description":"Pick a JPEG, PNG or WebP file up to UPLOAD_AVATAR_MAX_BYTES (5 MB by default).","src":"postman-cloud:///1f1ede8e-6704-48f0-8873-6b00bbab8554"}]
+  desc=Replaces the profile image. The bytes are inspected, not the extension or the declared content type, and the previous asset is deleted after the new one is stored.  Success: 201 with the updated profile including profileImageUrl. Failure: 400 VALIDATION_FAILED (no file), 413 FILE_TOO_LARGE, 415 UNSUPPORTED_MEDIA_TYPE, 503 IMAGE_STORAGE_NOT_CONFIGURED (Cloudinary credentials missing), 401 UNAUTHENTICATED.
+      RESP[201]: { "data": { "profileImageUrl": "https://res.cloudinary.com/dawpuk1uz/image/upload/v1796612940/smart-thrift-store/profiles/user-7813a1a6-bec6-4510-a8ed-968b177914eb-1796612940399.jpg" } }
+
+### 02 - Profile
+  DELETE /api/v1/users/me/avatar
+  auth=bearer headers=[]
+  body=
+  desc=Clears the profile image. The stored asset is removed from Cloudinary on a best-effort basis, so the database never keeps a URL that no longer resolves.  Success: 204 (also when no image was set).
+      RESP[200]: { "data": { "message": "Avatar deleted successfully." } }
+
+### 03 - Catalog
+  GET /api/v1/catalog/options
+  auth=noauth headers=[]
+  body=
+  desc=The 18 vocabularies behind every dropdown and facet, straight from the training dataset - no tokens, no renamed labels. Public and cacheable for an hour.  Success: 200 with 18 keys. Failure: none specific; a 500 means the service itself is broken.
+      RESP[200]: { "data": { "category": [ { "value": "Ladies", "label": "Ladies" }, { "value": "Children", "label": "Children" }, { "value": "Men", "label": "Men" }, { "value": "Unisex", "label": "Unisex" } ], "brand": [ { "value": "Other", "label": "Other" }, { "value": "H&M", "label": "H&M" }, { "value": "Lindex", "label": "Lindex" }, { "value": "Kappahl", "label": "Kappahl" }, { "value": "Gina Tricot", "label": "Gina Tricot" }, { "value": "Lager 157", "label": "Lager 157" }, { "value": "Zara", "label": "Zara" }, { "value": "Isolde", "label": "Isolde" }, { "value": "Dressman", "label": "Dressman" }, { "value": "Lidl", "label": "Lidl" }, { "value": "Esprit", "label": "Esprit" }, { "value": "Vero Moda", "label": "Vero Moda" }, { "value": "Cubus", "label": "Cubus" }, { "value": "Indiska", "label": "Indiska" }, { "value": "Only", "label": "Only" }, { "value": "Basic U", "label": "Basic U" }, { "value": "Ica", "label": "Ica" }, { "value": "Shein", "label": "Shein" }, { "value": "Soya/Soyaconcept", "label": "Soya/Soyaconcept" }, { "value": "Adidas", "label": "Adidas" }, { "value": "Nike", "label": "Nike" }, { "value": "Vila", "label": "Vila" }, { "value": "Skill", "label": "Skill" }, { "value": "New Y
+
+### 03 - Catalog
+  GET /api/v1/products?category=Ladies&type=Jacket&condition=4,5&sort=newest&page=1&pageSize=6
+  auth=bearer headers=[]
+  body=
+  desc=Catalog page with filters. Values inside one facet are OR-ed, different facets are AND-ed; repeated and comma-separated forms are both accepted.  Success: 200 with `data` and `meta.appliedFilters`. Failure: 400 VALIDATION_FAILED for an unknown facet value (see the next folder request).
+      RESP[200]: { "data": [ { "id": "9dafab9e-8d45-4ed8-b71e-363fb575dc46", "name": "Vintage denim jacket", "coverImageUrl": "https://res.cloudinary.com/dawpuk1uz/image/upload/v1796611526/smart-thrift-store/products/product-f0282f77-133a-4098-ab1a-8aab798619de-1796611526140-0-v96cza.jpg", "imageCount": 1, "attributes": { "cut": [ "Regular", "C-Collar" ], "stains": "No Stains", "smell": "No Smell", "season": "All", "condition": 4, "pattern": "No Pattern", "material": "100% Cotton", "pilling": 5, "size": "M", "holes": "No Holes", "colors": [ "Black", "White" ], "trend": "Denim", "category": "Ladies", "brand": "H&M", "type": "Jacket", "styleHoles": false }, "seller": { "id": "f0282f77-133a-4098-ab1a-8aab798619de", "fullName": "Engy Alaa 1", "displayName": "Engy 1.", "profileImageUrl": null, "city": null }, "isOwner": false, "latestEvaluation": { "priceCategory": "FROM_50_TO_100", "priceCategoryLabel": "50–100", "usageOutcome": "REUSE", "usageOutcomeLabel": "Reuse", "evaluatedAt": "2026-12-07T02:55:21.460Z", "isStale": false }, "createdAt": "2026-12-07T02:45:28.866Z", "updatedAt": "2026-12-07T02:45:28.866Z" } ], "meta": { "page": 1, "pageSize": 6, "total": 1, "totalPages": 1, "appliedFilters": { "q": 
+
+### 04 - Products
+  POST /api/v1/products
+  auth=bearer headers=[]
+  body=[{"key":"payload","value":"{\"name\":\"Vintage denim jacket 4\",\"category\":\"Ladies\",\"brand\":\"H&M\",\"type\":\"Jacket\",\"size\":\"M\",\"season\":\"All\",\"material\":\"100% Cotton\",\"colors\":[\"Black\",\"White\"],\"cut\":[\"Regular\",\"C-Collar\"],\"pattern\":\"No Pattern\",\"trend\":\"Denim\",\"styleHoles\":false,\"condition\":1,\"stains\":\"No Stains\",\"smell\":\"No Smell\",\"pilling\":3,\"holes\":\"No Holes\"}","type":"text","description":"JSON encoded ProductInputDto. Values must come from GET /catalog/options verbatim."},{"key":"images","type":"file","description":"Pick 1-6 JPG/PNG/WebP files, 10 MB each at most. The first one becomes the cover.","src":"postman-cloud:///1f1ede8e-6704-48f0-8873-6b00bbab8554"}]
+  desc=The 3-step wizard is a single request. The owner comes from the token; `ownerId` inside the payload is rejected rather than ignored.  Success: 201 with the full product and its images; the id is saved as `productId`. Failure: 400 VALIDATION_FAILED, 400 PRODUCT_IMAGE_REQUIRED, 400 IMAGE_LIMIT_REACHED, 413 FILE_TOO_LARGE, 415 UNSUPPORTED_MEDIA_TYPE, 503 IMAGE_STORAGE_NOT_CONFIGURED.
+      RESP[201]: { "data": { "id": "ac8f1027-5573-476d-9410-65a5b4874a75", "name": "Vintage denim jacket 2", "coverImageUrl": "https://res.cloudinary.com/dawpuk1uz/image/upload/v1796613149/smart-thrift-store/products/product-7813a1a6-bec6-4510-a8ed-968b177914eb-1796613148993-0-dlujn5.jpg", "imageCount": 1, "attributes": { "cut": [ "Regular", "C-Collar" ], "stains": "No Stains", "smell": "No Smell", "season": "All", "condition": 4, "pattern": "No Pattern", "material": "100% Cotton", "pilling": 5, "size": "M", "holes": "No Holes", "colors": [ "Black", "White" ], "trend": "Denim", "category": "Ladies", "brand": "H&M", "type": "Jacket", "styleHoles": false }, "seller": { "id": "7813a1a6-bec6-4510-a8ed-968b177914eb", "fullName": "Engy Alaa 1 - Updatedddd 2", "displayName": "Engy 2.", "profileImageUrl": null, "city": "Cairo" }, "isOwner": true, "latestEvaluation": null, "createdAt": "2026-12-07T03:12:31.446Z", "updatedAt": "2026-12-07T03:12:31.446Z", "attributeLabels": { "cut": "Regular, C-Collar", "stains": "No Stains", "smell": "No Smell", "season": "All", "condition": "4", "pattern": "No Pattern", "material": "100% Cotton", "pilling": "5", "size": "M", "holes": "No Holes", "colors": "Black, White", "t
+
+### 04 - Products
+  GET /api/v1/products
+  auth=bearer headers=[]
+  body=
+  desc=SCR-08. Returns the 16 inputs twice: raw `attributes` for the model contract and `attributeLabels` for the Review screen.  Success: 200. Failure: 400 BAD_REQUEST (malformed id), 404 PRODUCT_NOT_FOUND.
+      RESP[200]: { "data": [ { "id": "ac8f1027-5573-476d-9410-65a5b4874a75", "name": "Vintage denim jacket 2", "coverImageUrl": "https://res.cloudinary.com/dawpuk1uz/image/upload/v1796613149/smart-thrift-store/products/product-7813a1a6-bec6-4510-a8ed-968b177914eb-1796613148993-0-dlujn5.jpg", "imageCount": 1, "attributes": { "cut": [ "Regular", "C-Collar" ], "stains": "Minor", "smell": "No Smell", "season": "All", "condition": 5, "pattern": "No Pattern", "material": "100% Cotton", "pilling": 5, "size": "M", "holes": "No Holes", "colors": [ "Black", "White" ], "trend": "Denim", "category": "Ladies", "brand": "H&M", "type": "Jacket", "styleHoles": false }, "seller": { "id": "7813a1a6-bec6-4510-a8ed-968b177914eb", "fullName": "Engy Alaa 1 - Updatedddd 2", "displayName": "Engy 2.", "profileImageUrl": null, "city": "Cairo" }, "isOwner": true, "latestEvaluation": { "priceCategory": "FROM_50_TO_100", "priceCategoryLabel": "50–100", "usageOutcome": "REUSE", "usageOutcomeLabel": "Reuse", "evaluatedAt": "2026-12-07T03:18:22.983Z", "isStale": false }, "createdAt": "2026-12-07T03:12:31.446Z", "updatedAt": "2026-12-07T03:14:58.700Z" }, { "id": "9dafab9e-8d45-4ed8-b71e-363fb575dc46", "name": "Vintage denim jacket
+
+### 04 - Products
+  GET /api/v1/products?q=denim&category=Ladies&type=Jacket&size=M&brand=H%26M&condition=4&sort=newest&page=1&pageSize=12
+  auth=bearer headers=[]
+  body=
+  desc=
+      RESP[200]: { "data": [ { "id": "9dafab9e-8d45-4ed8-b71e-363fb575dc46", "name": "Vintage denim jacket", "coverImageUrl": "https://res.cloudinary.com/dawpuk1uz/image/upload/v1796611526/smart-thrift-store/products/product-f0282f77-133a-4098-ab1a-8aab798619de-1796611526140-0-v96cza.jpg", "imageCount": 1, "attributes": { "cut": [ "Regular", "C-Collar" ], "stains": "No Stains", "smell": "No Smell", "season": "All", "condition": 4, "pattern": "No Pattern", "material": "100% Cotton", "pilling": 5, "size": "M", "holes": "No Holes", "colors": [ "Black", "White" ], "trend": "Denim", "category": "Ladies", "brand": "H&M", "type": "Jacket", "styleHoles": false }, "seller": { "id": "f0282f77-133a-4098-ab1a-8aab798619de", "fullName": "Engy Alaa 1", "displayName": "Engy 1.", "profileImageUrl": null, "city": null }, "isOwner": false, "latestEvaluation": { "priceCategory": "FROM_50_TO_100", "priceCategoryLabel": "50–100", "usageOutcome": "REUSE", "usageOutcomeLabel": "Reuse", "evaluatedAt": "2026-12-07T02:55:21.460Z", "isStale": false }, "createdAt": "2026-12-07T02:45:28.866Z", "updatedAt": "2026-12-07T02:45:28.866Z" } ], "meta": { "page": 1, "pageSize": 12, "total": 1, "totalPages": 1, "appliedFilters": { "q":
+
+### 04 - Products
+  GET /api/v1/products/{{productId}}
+  auth=bearer headers=[]
+  body=
+  desc=SCR-08. Returns the 16 inputs twice: raw `attributes` for the model contract and `attributeLabels` for the Review screen.  Success: 200. Failure: 400 BAD_REQUEST (malformed id), 404 PRODUCT_NOT_FOUND.
+      RESP[200]: { "data": { "id": "ac8f1027-5573-476d-9410-65a5b4874a75", "name": "Vintage denim jacket 2", "coverImageUrl": "https://res.cloudinary.com/dawpuk1uz/image/upload/v1796613149/smart-thrift-store/products/product-7813a1a6-bec6-4510-a8ed-968b177914eb-1796613148993-0-dlujn5.jpg", "imageCount": 1, "attributes": { "cut": [ "Regular", "C-Collar" ], "stains": "No Stains", "smell": "No Smell", "season": "All", "condition": 4, "pattern": "No Pattern", "material": "100% Cotton", "pilling": 5, "size": "M", "holes": "No Holes", "colors": [ "Black", "White" ], "trend": "Denim", "category": "Ladies", "brand": "H&M", "type": "Jacket", "styleHoles": false }, "seller": { "id": "7813a1a6-bec6-4510-a8ed-968b177914eb", "fullName": "Engy Alaa 1 - Updatedddd 2", "displayName": "Engy 2.", "profileImageUrl": null, "city": "Cairo" }, "isOwner": true, "latestEvaluation": null, "createdAt": "2026-12-07T03:12:31.446Z", "updatedAt": "2026-12-07T03:12:31.446Z", "attributeLabels": { "cut": "Regular, C-Collar", "stains": "No Stains", "smell": "No Smell", "season": "All", "condition": "4", "pattern": "No Pattern", "material": "100% Cotton", "pilling": "5", "size": "M", "holes": "No Holes", "colors": "Black, White", "t
+
+### 04 - Products
+  GET /api/v1/users/me/products?page=1&pageSize=6
+  auth=bearer headers=[]
+  body=
+  desc=The caller's own listings, newest first. Filters are `q` and `sort`; every row is the caller's by definition.
+      RESP[200]: { "data": [ { "id": "ac8f1027-5573-476d-9410-65a5b4874a75", "name": "Vintage denim jacket 2", "coverImageUrl": "https://res.cloudinary.com/dawpuk1uz/image/upload/v1796613149/smart-thrift-store/products/product-7813a1a6-bec6-4510-a8ed-968b177914eb-1796613148993-0-dlujn5.jpg", "imageCount": 1, "attributes": { "cut": [ "Regular", "C-Collar" ], "stains": "No Stains", "smell": "No Smell", "season": "All", "condition": 4, "pattern": "No Pattern", "material": "100% Cotton", "pilling": 5, "size": "M", "holes": "No Holes", "colors": [ "Black", "White" ], "trend": "Denim", "category": "Ladies", "brand": "H&M", "type": "Jacket", "styleHoles": false }, "seller": { "id": "7813a1a6-bec6-4510-a8ed-968b177914eb", "fullName": "Engy Alaa 1 - Updatedddd 2", "displayName": "Engy 2.", "profileImageUrl": null, "city": "Cairo" }, "isOwner": true, "latestEvaluation": null, "createdAt": "2026-12-07T03:12:31.446Z", "updatedAt": "2026-12-07T03:12:31.446Z" } ], "meta": { "page": 1, "pageSize": 6, "total": 1, "totalPages": 1, "appliedFilters": { "q": null, "sort": "newest" } } }
+
+### 04 - Products
+  PATCH /api/v1/products/{{productId}}
+  auth=bearer headers=[]
+  body={   "condition": 1,   "stains": "Minor" }
+  desc=Partial update: only the sent keys are written. Editing does not delete the saved evaluation - it becomes `isStale` instead.  Success: 200 with the updated detail. Failure: 400 VALIDATION_FAILED, 403 FORBIDDEN (not the owner), 404 PRODUCT_NOT_FOUND.
+      RESP[200]: { "data": { "id": "ac8f1027-5573-476d-9410-65a5b4874a75", "name": "Vintage denim jacket 2", "coverImageUrl": "https://res.cloudinary.com/dawpuk1uz/image/upload/v1796613149/smart-thrift-store/products/product-7813a1a6-bec6-4510-a8ed-968b177914eb-1796613148993-0-dlujn5.jpg", "imageCount": 1, "attributes": { "cut": [ "Regular", "C-Collar" ], "stains": "Minor", "smell": "No Smell", "season": "All", "condition": 5, "pattern": "No Pattern", "material": "100% Cotton", "pilling": 5, "size": "M", "holes": "No Holes", "colors": [ "Black", "White" ], "trend": "Denim", "category": "Ladies", "brand": "H&M", "type": "Jacket", "styleHoles": false }, "seller": { "id": "7813a1a6-bec6-4510-a8ed-968b177914eb", "fullName": "Engy Alaa 1 - Updatedddd 2", "displayName": "Engy 2.", "profileImageUrl": null, "city": "Cairo" }, "isOwner": true, "latestEvaluation": null, "createdAt": "2026-12-07T03:12:31.446Z", "updatedAt": "2026-12-07T03:14:58.700Z", "attributeLabels": { "cut": "Regular, C-Collar", "stains": "Minor", "smell": "No Smell", "season": "All", "condition": "5", "pattern": "No Pattern", "material": "100% Cotton", "pilling": "5", "size": "M", "holes": "No Holes", "colors": "Black, White", "trend": "
+
+### 04 - Products
+  DELETE /api/v1/products/{{productId}}
+  auth=bearer headers=[]
+  body=
+  desc=SCR-10. The confirmation dialog is client-side; this call performs the single confirmed deletion. Rows that depend on the product cascade, and the stored assets are removed best-effort.  Success: 204 with no body. Failure: 403 FORBIDDEN, 404 PRODUCT_NOT_FOUND.
+      RESP[403]: { "error": { "code": "FORBIDDEN", "message": "Only the owner can change or evaluate this product.", "requestId": "eecdc0a5-174f-449c-83b4-03a1728a4d78" } }
+
+### 05 - Predictions
+  POST /api/v1/products/{{productId}}/predictions/price
+  auth=bearer headers=[]
+  body=
+  desc=SCR-19. The product is reloaded, mapped to the 16 dataset values and sent to `/predict/price` on the inference service. The result is returned as a code plus label; it is not persisted.  Success: 200. Failure: 403 FORBIDDEN, 404 PRODUCT_NOT_FOUND, 422 PRODUCT_ATTRIBUTES_INCOMPLETE, 502 ML_UNAVAILABLE, 502 ML_INVALID_RESPONSE, 504 ML_TIMEOUT.
+      RESP[200]: { "data": { "productId": "ac8f1027-5573-476d-9410-65a5b4874a75", "generatedAt": "2026-12-07T03:16:08.920Z", "attributes": { "cut": [ "Regular", "C-Collar" ], "stains": "Minor", "smell": "No Smell", "season": "All", "condition": 5, "pattern": "No Pattern", "material": "100% Cotton", "pilling": 5, "size": "M", "holes": "No Holes", "colors": [ "Black", "White" ], "trend": "Denim", "category": "Ladies", "brand": "H&M", "type": "Jacket", "styleHoles": false }, "price": { "priceCategory": "FROM_50_TO_100", "priceCategoryLabel": "50–100", "probabilities": [ { "value": "UNDER_50", "label": "Less than 50", "probability": 0.375 }, { "value": "FROM_50_TO_100", "label": "50–100", "probability": 0.495 }, { "value": "FROM_100_TO_150", "label": "100–150", "probability": 0.13 } ] } } }
+
+### 05 - Predictions
+  POST /api/v1/products/{{productId}}/predictions/usage
+  auth=bearer headers=[]
+  body=
+  desc=SCR-20. Independent of the price model: same inputs, different endpoint. The model returns one circular pathway per item.  Success: 200. Failure: same codes as Predict price.
+      RESP[200]: { "data": { "productId": "ac8f1027-5573-476d-9410-65a5b4874a75", "generatedAt": "2026-12-07T03:16:47.298Z", "attributes": { "cut": [ "Regular", "C-Collar" ], "stains": "Minor", "smell": "No Smell", "season": "All", "condition": 5, "pattern": "No Pattern", "material": "100% Cotton", "pilling": 5, "size": "M", "holes": "No Holes", "colors": [ "Black", "White" ], "trend": "Denim", "category": "Ladies", "brand": "H&M", "type": "Jacket", "styleHoles": false }, "usage": { "usageOutcome": "REUSE", "usageOutcomeLabel": "Reuse", "probabilities": [ { "value": "REUSE", "label": "Reuse", "probability": 0.755 }, { "value": "EXPORT", "label": "Export", "probability": 0.21 }, { "value": "RECYCLE", "label": "Recycle", "probability": 0.035 } ] } } }
+
+### 05 - Predictions
+  POST /api/v1/products/{{productId}}/predictions
+  auth=bearer headers=[]
+  body=
+  desc=Combined call for the summary screen. Both models run concurrently.  Success: 200 with `price` and `usage`. Failure: 502 ML_PARTIAL_FAILURE when only one model answers - the failing model is named in `details[].field` instead of returning a half result.
+      RESP[200]: { "data": { "productId": "ac8f1027-5573-476d-9410-65a5b4874a75", "generatedAt": "2026-12-07T03:17:34.228Z", "attributes": { "cut": [ "Regular", "C-Collar" ], "stains": "Minor", "smell": "No Smell", "season": "All", "condition": 5, "pattern": "No Pattern", "material": "100% Cotton", "pilling": 5, "size": "M", "holes": "No Holes", "colors": [ "Black", "White" ], "trend": "Denim", "category": "Ladies", "brand": "H&M", "type": "Jacket", "styleHoles": false }, "price": { "priceCategory": "FROM_50_TO_100", "priceCategoryLabel": "50–100", "probabilities": [ { "value": "UNDER_50", "label": "Less than 50", "probability": 0.375 }, { "value": "FROM_50_TO_100", "label": "50–100", "probability": 0.495 }, { "value": "FROM_100_TO_150", "label": "100–150", "probability": 0.13 } ] }, "usage": { "usageOutcome": "REUSE", "usageOutcomeLabel": "Reuse", "probabilities": [ { "value": "REUSE", "label": "Reuse", "probability": 0.755 }, { "value": "EXPORT", "label": "Export", "probability": 0.21 }, { "value": "RECYCLE", "label": "Recycle", "probability": 0.035 } ] } } }
+
+### 05 - Predictions
+  POST /api/v1/products/{{productId}}/evaluations
+  auth=bearer headers=[]
+  body=
+  desc=Runs both models against the product as it is right now, then upserts the single evaluation row for that product and stores the 16 inputs next to the result.  Success: 201; the id is saved as `evaluationId`. Failure: 403 FORBIDDEN, 404 PRODUCT_NOT_FOUND, 422 PRODUCT_ATTRIBUTES_INCOMPLETE, 502 ML_*, 504 ML_TIMEOUT.
+      RESP[201]: { "data": { "id": "f51b1dbe-3ada-4469-ab5f-71f33ea0e2fe", "product": { "id": "ac8f1027-5573-476d-9410-65a5b4874a75", "name": "Vintage denim jacket 2", "thumbnailUrl": "https://res.cloudinary.com/dawpuk1uz/image/upload/v1796613149/smart-thrift-store/products/product-7813a1a6-bec6-4510-a8ed-968b177914eb-1796613148993-0-dlujn5.jpg" }, "priceCategory": "FROM_50_TO_100", "priceCategoryLabel": "50–100", "usageOutcome": "REUSE", "usageOutcomeLabel": "Reuse", "evaluatedAt": "2026-12-07T03:18:22.983Z", "isStale": false, "attributeSnapshot": { "cut": [ "Regular", "C-Collar" ], "size": "M", "type": "Jacket", "brand": "H&M", "holes": "No Holes", "smell": "No Smell", "trend": "Denim", "colors": [ "Black", "White" ], "season": "All", "stains": "Minor", "pattern": "No Pattern", "pilling": 5, "category": "Ladies", "material": "100% Cotton", "condition": 5, "styleHoles": false }, "attributeLabels": { "cut": "Regular, C-Collar", "stains": "Minor", "smell": "No Smell", "season": "All", "condition": "5", "pattern": "No Pattern", "material": "100% Cotton", "pilling": "5", "size": "M", "holes": "No Holes", "colors": "Black, White", "trend": "Denim", "category": "Ladies", "brand": "H&M", "type": "Jacket"
+
+### 06 - History
+  GET /api/v1/evaluations?page=1&pageSize=10
+  auth=bearer headers=[]
+  body=
+  desc=SCR-21 history, newest first by default. Only the caller's own rows.  Success: 200 with `data` and `meta.appliedFilters`. Failure: 401 UNAUTHENTICATED.
+      RESP[200]: { "data": [ { "id": "f51b1dbe-3ada-4469-ab5f-71f33ea0e2fe", "product": { "id": "ac8f1027-5573-476d-9410-65a5b4874a75", "name": "Vintage denim jacket 2", "thumbnailUrl": "https://res.cloudinary.com/dawpuk1uz/image/upload/v1796613149/smart-thrift-store/products/product-7813a1a6-bec6-4510-a8ed-968b177914eb-1796613148993-0-dlujn5.jpg" }, "priceCategory": "FROM_50_TO_100", "priceCategoryLabel": "50–100", "usageOutcome": "REUSE", "usageOutcomeLabel": "Reuse", "evaluatedAt": "2026-12-07T03:18:22.983Z", "isStale": false } ], "meta": { "page": 1, "pageSize": 10, "total": 1, "totalPages": 1, "appliedFilters": { "q": null, "priceCategory": [], "usage": [], "sort": "evaluated_desc" } } }
+
+### 06 - History
+  GET /api/v1/evaluations?usage=REUSE&priceCategory=FROM_50_TO_100&sort=evaluated_desc&page=1&pageSize=10
+  auth=bearer headers=[]
+  body=
+  desc="All" is expressed by omitting the filter, never by sending `usage=All`. Filters are repeatable or comma-separated, exactly like the catalog.  Success: 200; an empty page is normal when nothing matches. Failure: 400 VALIDATION_FAILED (see the next request).
+      RESP[200]: { "data": [ { "id": "f51b1dbe-3ada-4469-ab5f-71f33ea0e2fe", "product": { "id": "ac8f1027-5573-476d-9410-65a5b4874a75", "name": "Vintage denim jacket 2", "thumbnailUrl": "https://res.cloudinary.com/dawpuk1uz/image/upload/v1796613149/smart-thrift-store/products/product-7813a1a6-bec6-4510-a8ed-968b177914eb-1796613148993-0-dlujn5.jpg" }, "priceCategory": "FROM_50_TO_100", "priceCategoryLabel": "50–100", "usageOutcome": "REUSE", "usageOutcomeLabel": "Reuse", "evaluatedAt": "2026-12-07T03:18:22.983Z", "isStale": false } ], "meta": { "page": 1, "pageSize": 10, "total": 1, "totalPages": 1, "appliedFilters": { "q": null, "priceCategory": [ "FROM_50_TO_100" ], "usage": [ "REUSE" ], "sort": "evaluated_desc" } } }
+
+### 06 - History
+  GET /api/v1/evaluations/{{evaluationId}}
+  auth=bearer headers=[]
+  body=
+  desc=The stored result plus the snapshot it was computed from, so the summary screen can be re-rendered without calling the models again.  Success: 200. Failure: 404 EVALUATION_NOT_FOUND (unknown id or another member's evaluation - the two are indistinguishable on purpose).
+      RESP[200]: { "data": { "id": "f51b1dbe-3ada-4469-ab5f-71f33ea0e2fe", "product": { "id": "ac8f1027-5573-476d-9410-65a5b4874a75", "name": "Vintage denim jacket 2", "thumbnailUrl": "https://res.cloudinary.com/dawpuk1uz/image/upload/v1796613149/smart-thrift-store/products/product-7813a1a6-bec6-4510-a8ed-968b177914eb-1796613148993-0-dlujn5.jpg" }, "priceCategory": "FROM_50_TO_100", "priceCategoryLabel": "50–100", "usageOutcome": "REUSE", "usageOutcomeLabel": "Reuse", "evaluatedAt": "2026-12-07T03:18:22.983Z", "isStale": false, "attributeSnapshot": { "cut": [ "Regular", "C-Collar" ], "size": "M", "type": "Jacket", "brand": "H&M", "holes": "No Holes", "smell": "No Smell", "trend": "Denim", "colors": [ "Black", "White" ], "season": "All", "stains": "Minor", "pattern": "No Pattern", "pilling": 5, "category": "Ladies", "material": "100% Cotton", "condition": 5, "styleHoles": false }, "attributeLabels": { "cut": "Regular, C-Collar", "stains": "Minor", "smell": "No Smell", "season": "All", "condition": "5", "pattern": "No Pattern", "material": "100% Cotton", "pilling": "5", "size": "M", "holes": "No Holes", "colors": "Black, White", "trend": "Denim", "category": "Ladies", "brand": "H&M", "type": "Jacket"
+
+### 07 - Dashboard
+  GET /api/v1/dashboard/summary
+  auth=bearer headers=[]
+  body=
+  desc=All six reads of this payload run in one `$transaction`, so the cards and the charts describe the same instant. A brand-new account answers 200 with zeros and empty arrays - there is no 404 for 'nothing yet'.  Success: 200. Failure: 401 UNAUTHENTICATED (see the next request).
+      RESP[200]: { "data": { "totals": { "products": 1, "evaluatedProducts": 1, "usagePredictions": 1, "exportPredictions": 0, "recyclePredictions": 0 }, "usageBreakdown": [ { "usage": "REUSE", "label": "Reuse", "count": 1 }, { "usage": "EXPORT", "label": "Export", "count": 0 }, { "usage": "RECYCLE", "label": "Recycle", "count": 0 } ], "priceBreakdown": [ { "priceCategory": "UNDER_50", "label": "Less than 50", "count": 0 }, { "priceCategory": "FROM_50_TO_100", "label": "50–100", "count": 1 }, { "priceCategory": "FROM_100_TO_150", "label": "100–150", "count": 0 } ], "recentProducts": [ { "id": "ac8f1027-5573-476d-9410-65a5b4874a75", "name": "Vintage denim jacket 2", "createdAt": "2026-12-07T03:12:31.446Z" } ], "recentEvaluations": [ { "id": "f51b1dbe-3ada-4469-ab5f-71f33ea0e2fe", "productName": "Vintage denim jacket 2", "usage": "REUSE", "usageLabel": "Reuse", "evaluatedAt": "2026-12-07T03:18:22.983Z" } ] } }
